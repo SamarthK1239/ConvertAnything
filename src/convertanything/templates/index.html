@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ConvertAnything</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body>
+<header><p class="eyebrow">PRIVATE · LOCAL · EXTENSIBLE</p><h1>ConvertAnything</h1>
+  <p>Your files, in the format you need.</p></header>
+<main>
+  <section class="panel">
+    <h2>New conversion</h2>
+    <form id="convert-form">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label for="converter">Conversion</label>
+      <select id="converter" name="converter">
+      {% for category, items in converters|groupby('category') %}
+        <optgroup label="{{ category }}">{% for converter in items %}
+          <option value="{{ converter.id }}">{{ converter.label }}</option>
+        {% endfor %}</optgroup>
+      {% endfor %}
+      </select>
+      <label for="files">Files (drop files here or browse)</label>
+      <input id="files" type="file" name="files" multiple>
+      <div id="html-fields">
+        <label for="urls">Public webpage URLs (one per line)</label>
+        <textarea id="urls" name="urls" rows="3" placeholder="https://example.com/article"></textarea>
+        <label for="entry">ZIP entry document (when the bundle has multiple HTML files)</label>
+        <input id="entry" name="entry" maxlength="300" placeholder="index.html">
+        <p>Static pages only. Scripts and CSS are removed. No crawling or logged-in content.</p>
+      </div>
+      <div id="ebook-fields">
+        <div class="columns"><div><label for="title">Title (optional)</label>
+          <input id="title" name="title" maxlength="200"></div>
+          <div><label for="author">Author (optional)</label>
+          <input id="author" name="author" maxlength="200"></div></div>
+        <p id="pdf-note" hidden>PDF output is text-first, with English OCR. Illustrations,
+          tables, and page layout are not retained. Review OCR accuracy in the preview.</p>
+      </div>
+      <p class="muted">Up to {{ settings.max_inputs }} inputs;
+        {{ settings.max_file_bytes // 1048576 }} MiB/file;
+        {{ settings.max_batch_bytes // 1048576 }} MiB/batch.
+        Results expire {{ settings.retention_seconds // 3600 }} hours after completion.
+        All trusted users share this queue.</p>
+      <button type="submit">Convert</button>
+    </form>
+    <p id="message" role="status" aria-live="polite"></p>
+  </section>
+  <section class="panel"><h2>Conversion queue</h2>
+    <p id="queue-status" role="status"></p><div id="jobs"></div>
+  </section>
+  <dialog id="preview-dialog"><button id="close-preview" type="button">Close preview</button>
+    <iframe title="Converted content preview" sandbox="allow-same-origin"></iframe></dialog>
+</main>
+<footer>Runs on your hardware. No file uploads to third-party conversion services.</footer>
+</body>
+</html>

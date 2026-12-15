@@ -1,0 +1,51 @@
+name: convertanything
+x-app: &app
+  image: convertanything:local
+  build: .
+  restart: unless-stopped
+  user: "10001:10001"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  volumes: [data:/data]
+  tmpfs:
+    - /tmp:uid=10001,gid=10001,size=1073741824
+  environment:
+    CONVERT_DATA_DIR: /data
+    CONVERT_ALLOWED_HOSTS: ${CONVERT_ALLOWED_HOSTS:-localhost,127.0.0.1}
+    CONVERT_RETENTION_SECONDS: ${CONVERT_RETENTION_SECONDS:-86400}
+    CONVERT_STORAGE_BYTES: ${CONVERT_STORAGE_BYTES:-10737418240}
+    CONVERT_JOB_SECONDS: ${CONVERT_JOB_SECONDS:-1800}
+    CONVERT_OCR_PROCESSES: ${CONVERT_OCR_PROCESSES:-2}
+  pids_limit: 128
+  stop_grace_period: 15s
+  logging:
+    driver: json-file
+    options: {max-size: 10m, max-file: "3"}
+services:
+  web:
+    <<: *app
+    ports: ["127.0.0.1:${CONVERT_PORT:-8000}:8000"]
+    cpus: 1
+    mem_limit: 1g
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+  worker:
+    <<: *app
+    command: ["convertanything-worker"]
+    cpus: 4
+    mem_limit: 8g
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import sqlite3,time; c=sqlite3.connect('/data/jobs.sqlite3'); r=c.execute(\"SELECT MAX(heartbeat) FROM jobs WHERE state='running'\").fetchone()[0]; h=float(open('/data/worker-heartbeat').read()); assert time.time()-max(h,r or 0)<60"
+      interval: 20s
+      timeout: 5s
+      retries: 3
+volumes:
+  data:
